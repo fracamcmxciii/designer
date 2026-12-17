@@ -1,0 +1,347 @@
+```html
+<!DOCTYPE html>
+<html lang="it" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Studio Collage - Editor Fotografico</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        editor: {
+                            bg: '#0f1115',
+                            panel: '#161920',
+                            surface: '#1e222b',
+                            border: '#2a2f3a',
+                            accent: '#6366f1',
+                            accentHover: '#4f46e5',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Personalizzazione scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2a2f3a;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3f4656;
+        }
+
+        /* Personalizzazione input range (slider) */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: #2a2f3a;
+            height: 4px;
+            border-radius: 9999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #6366f1;
+            cursor: pointer;
+            border: 2px solid #ffffff;
+            transition: transform 0.1s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        input[type="range"].mini-slider::-webkit-slider-thumb {
+            width: 10px;
+            height: 10px;
+            border-width: 1.5px;
+        }
+
+        /* Sfondo a punti sottile per l'area di lavoro */
+        .canvas-backdrop {
+            background-color: #0b0d10;
+            background-image: radial-gradient(#1f2430 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        /* Garantisce che le gesture touch nel modal non facciano scorrere la pagina */
+        .touch-none {
+            touch-action: none;
+        }
+    </style>
+</head>
+<body class="bg-editor-bg text-slate-200 font-sans h-screen overflow-hidden flex flex-col select-none">
+
+    <!-- Header / Barra Superiore -->
+    <header class="h-14 bg-editor-panel border-b border-editor-border px-4 flex items-center justify-between shrink-0 z-20">
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                <i data-lucide="layout-grid" class="w-5 h-5 text-white"></i>
+            </div>
+            <div>
+                <h1 class="font-semibold text-sm tracking-tight text-white leading-none">Studio Collage</h1>
+                <span class="text-[11px] text-slate-400">Editor Fotografico Client-Side</span>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Pulsante Carica Multiplo -->
+            <button id="btnUploadMulti" class="px-3 py-1.5 rounded-lg bg-editor-surface hover:bg-slate-700 border border-editor-border text-xs font-medium text-white flex items-center gap-1.5 transition-colors cursor-pointer">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">Carica Immagini</span>
+                <span class="sm:hidden">Carica</span>
+            </button>
+            <input type="file" id="multiFileInput" multiple accept="image/*" class="hidden">
+
+            <!-- Pulsante Svuota -->
+            <button id="btnClearAll" class="px-3 py-1.5 rounded-lg bg-transparent hover:bg-red-500/10 border border-editor-border hover:border-red-500/30 text-xs font-medium text-slate-300 hover:text-red-400 flex items-center gap-1.5 transition-colors cursor-pointer" title="Rimuovi tutte le immagini">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                <span class="hidden md:inline">Svuota tutto</span>
+            </button>
+
+            <!-- Gruppo Esportazione -->
+            <div class="flex items-center rounded-lg overflow-hidden border border-indigo-500/50 bg-indigo-600 shadow-lg shadow-indigo-600/20">
+                <button id="btnExportPNG" class="px-3 py-1.5 hover:bg-indigo-500 text-xs font-semibold text-white flex items-center gap-1.5 transition-colors cursor-pointer">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                    <span>Esporta PNG</span>
+                </button>
+                <div class="w-px h-4 bg-indigo-400/40"></div>
+                <button id="btnExportJPG" class="px-2.5 py-1.5 hover:bg-indigo-500 text-xs font-semibold text-white transition-colors cursor-pointer" title="Esporta come JPG">
+                    JPG
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Layout Principale -->
+    <div class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+        
+        <!-- Sidebar Controlli (Sinistra su desktop, sotto su mobile) -->
+        <aside class="w-full lg:w-80 bg-editor-panel border-t lg:border-t-0 lg:border-r border-editor-border flex flex-col overflow-y-auto shrink-0 order-2 lg:order-1 max-h-[42vh] lg:max-h-full">
+            <div class="p-4 space-y-6">
+
+                <!-- 1. Formato / Aspect Ratio -->
+                <section>
+                    <div class="flex items-center justify-between mb-2.5">
+                        <label class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                            <i data-lucide="crop" class="w-3.5 h-3.5 text-indigo-400"></i>
+                            Formato / Proporzioni
+                        </label>
+                        <span id="currentRatioLabel" class="text-[11px] font-mono text-indigo-300 bg-indigo-500/10 px-1.5 py-0.5 rounded">1:1</span>
+                    </div>
+                    <div id="ratioGrid" class="grid grid-cols-3 gap-1.5">
+                        <!-- Generati dinamicamente via JS -->
+                    </div>
+                </section>
+
+                <!-- 2. Griglia e Numero Riquadri -->
+                <section class="pt-4 border-t border-editor-border">
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                            <i data-lucide="grid-3x3" class="w-3.5 h-3.5 text-indigo-400"></i>
+                            Numero Riquadri
+                        </label>
+                        <span id="cellCountDisplay" class="text-xs font-semibold text-white bg-editor-surface px-2 py-0.5 rounded border border-editor-border">4</span>
+                    </div>
+                    
+                    <input type="range" id="cellCountSlider" min="1" max="36" value="4" class="w-full mb-3">
+                    
+                    <div class="flex items-center justify-between text-[11px] text-slate-400 mb-3">
+                        <span>Griglia attuale:</span>
+                        <span id="gridDimsLabel" class="text-slate-200 font-medium">2 × 2</span>
+                    </div>
+
+                    <!-- Override manuale Righe / Colonne -->
+                    <div class="grid grid-cols-2 gap-2 bg-editor-surface p-2.5 rounded-lg border border-editor-border">
+                        <div>
+                            <div class="flex justify-between text-[10px] text-slate-400 mb-1">
+                                <span>Colonne</span>
+                                <span id="colsVal" class="text-white font-mono">2</span>
+                            </div>
+                            <input type="range" id="colsSlider" min="1" max="6" value="2" class="w-full mini-slider">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[10px] text-slate-400 mb-1">
+                                <span>Righe</span>
+                                <span id="rowsVal" class="text-white font-mono">2</span>
+                            </div>
+                            <input type="range" id="rowsSlider" min="1" max="6" value="2" class="w-full mini-slider">
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 3. Personalizzazione Stile -->
+                <section class="pt-4 border-t border-editor-border space-y-4">
+                    <label class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                        <i data-lucide="sliders" class="w-3.5 h-3.5 text-indigo-400"></i>
+                        Aspetto & Bordi
+                    </label>
+
+                    <!-- Spaziatura (Gap) -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="text-slate-300">Spaziatura (Gap)</span>
+                            <span id="gapVal" class="text-slate-400 font-mono">8 px</span>
+                        </div>
+                        <input type="range" id="gapSlider" min="0" max="48" value="8" class="w-full">
+                    </div>
+
+                    <!-- Arrotondamento angoli -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="text-slate-300">Angoli arrotondati</span>
+                            <span id="radiusVal" class="text-slate-400 font-mono">8 px</span>
+                        </div>
+                        <input type="range" id="radiusSlider" min="0" max="60" value="8" class="w-full">
+                    </div>
+
+                    <!-- Colore di sfondo -->
+                    <div>
+                        <div class="flex justify-between items-center text-xs mb-2">
+                            <span class="text-slate-300">Colore sfondo</span>
+                            <div class="flex items-center gap-1.5">
+                                <input type="color" id="bgColorPicker" value="#0f1115" class="w-6 h-6 rounded border-0 bg-transparent cursor-pointer">
+                                <span id="bgColorHex" class="text-[11px] font-mono text-slate-400 uppercase">#0F1115</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button data-color="#0f1115" class="color-swatch w-6 h-6 rounded-full border border-slate-600 bg-[#0f1115] cursor-pointer hover:scale-110 transition-transform"></button>
+                            <button data-color="#ffffff" class="color-swatch w-6 h-6 rounded-full border border-slate-400 bg-white cursor-pointer hover:scale-110 transition-transform"></button>
+                            <button data-color="#000000" class="color-swatch w-6 h-6 rounded-full border border-slate-600 bg-black cursor-pointer hover:scale-110 transition-transform"></button>
+                            <button data-color="#1e293b" class="color-swatch w-6 h-6 rounded-full border border-slate-600 bg-slate-800 cursor-pointer hover:scale-110 transition-transform"></button>
+                            <button data-color="#f1f5f9" class="color-swatch w-6 h-6 rounded-full border border-slate-400 bg-slate-100 cursor-pointer hover:scale-110 transition-transform"></button>
+                            <button data-color="#312e81" class="color-swatch w-6 h-6 rounded-full border border-indigo-400 bg-indigo-900 cursor-pointer hover:scale-110 transition-transform"></button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Suggerimenti rapidi -->
+                <div class="p-3 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-[11px] text-indigo-200/90 leading-relaxed space-y-1">
+                    <p class="font-semibold text-indigo-300 flex items-center gap-1.5">
+                        <i data-lucide="info" class="w-3.5 h-3.5"></i> Come usare l'editor
+                    </p>
+                    <p>• Trascina più foto direttamente sull'area di lavoro o clicca i riquadri vuoti.</p>
+                    <p>• <b>Clicca o tocca</b> un riquadro con foto per aprirlo a schermo intero.</p>
+                    <p>• Nell'editor usa <b>mouse, rotella o dita</b> (pan e pinch-to-zoom).</p>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Area di Lavoro Principale (Canvas Preview) -->
+        <main id="workspace" class="flex-1 min-h-0 canvas-backdrop relative flex items-center justify-center p-4 sm:p-8 overflow-hidden order-1 lg:order-2">
+            
+            <!-- Contenitore Collage con dimensioni minime esplicite -->
+            <div id="collageWrapper" class="relative flex items-center justify-center w-full h-full min-h-[260px]">
+                <div id="collageBoard" class="shadow-2xl border border-slate-700/70 transition-all duration-150 ease-out grid relative overflow-hidden" style="background-color: #0f1115; gap: 8px; padding: 8px; width: 420px; height: 420px; aspect-ratio: 1 / 1;">
+                    <!-- Riquadri generati dinamicamente -->
+                </div>
+            </div>
+
+            <!-- Overlay Drag & Drop -->
+            <div id="dropOverlay" class="absolute inset-4 rounded-2xl border-2 border-dashed border-indigo-400 bg-indigo-950/75 backdrop-blur-sm flex flex-col items-center justify-center gap-3 z-40 opacity-0 pointer-events-none transition-opacity duration-200">
+                <div class="w-16 h-16 rounded-full bg-indigo-500/20 flex items-center justify-center text-indigo-300">
+                    <i data-lucide="images" class="w-8 h-8"></i>
+                </div>
+                <p class="text-lg font-semibold text-white">Rilascia qui le tue immagini</p>
+                <p class="text-xs text-indigo-200">Verranno inserite automaticamente nei riquadri vuoti</p>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Input nascosto per sostituzione/caricamento singola immagine -->
+    <input type="file" id="singleFileInput" accept="image/*" class="hidden">
+
+    <!-- Toast di notifica -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-lg bg-slate-800 border border-slate-600 text-white text-xs font-medium shadow-xl flex items-center gap-2 translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <i id="toastIcon" data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+        <span id="toastMsg">Operazione completata</span>
+    </div>
+
+    <!-- Modal di conferma Svuota Tutto -->
+    <div id="confirmModal" class="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+        <div class="bg-editor-panel border border-editor-border rounded-xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+            <div class="flex items-start gap-3">
+                <div class="w-9 h-9 rounded-full bg-red-500/10 flex items-center justify-center text-red-400 shrink-0">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-semibold text-white">Svuotare il collage?</h3>
+                    <p class="text-xs text-slate-400 mt-1">Tutte le immagini caricate nei riquadri verranno rimosse. Questa azione non è reversibile.</p>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button id="btnCancelClear" class="px-3 py-1.5 rounded-lg bg-editor-surface hover:bg-slate-700 text-xs font-medium text-slate-300 cursor-pointer">Annulla</button>
+                <button id="btnConfirmClear" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-xs font-medium text-white cursor-pointer">Svuota tutto</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Editor Riquadro (Modifica Immagine con Mouse e Touch Gestures) -->
+    <div id="imageEditorModal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex flex-col items-center justify-center p-3 sm:p-6 hidden select-none">
+        <!-- Header del Modal -->
+        <div class="w-full max-w-3xl flex items-center justify-between mb-3 px-1">
+            <div class="flex items-center gap-2.5">
+                <div class="w-7 h-7 rounded-lg bg-indigo-600/20 border border-indigo-500/40 flex items-center justify-center text-indigo-400">
+                    <i data-lucide="move" class="w-4 h-4"></i>
+                </div>
+                <div>
+                    <h2 class="text-sm font-semibold text-white leading-none">Editor Riquadro</h2>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Trascina per spostare • Rotella o 2 dita per zoom</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <span id="modalZoomBadge" class="text-xs font-mono font-semibold text-indigo-300 bg-indigo-500/15 border border-indigo-500/30 px-2.5 py-1 rounded-full">100%</span>
+                <button id="btnModalCloseX" class="p-1.5 rounded-lg bg-editor-surface hover:bg-slate-700 border border-editor-border text-slate-300 hover:text-white transition-colors cursor-pointer" title="Chiudi senza salvare">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Viewport Interattivo (Aspect Ratio identico alla cella del collage) -->
+        <div id="modalStage" class="w-full max-w-3xl flex-1 min-h-0 flex items-center justify-center relative overflow-hidden">
+            <div id="modalViewport" class="relative overflow-hidden bg-black/60 border-2 border-indigo-500/70 shadow-2xl shadow-indigo-950/50 cursor-grab active:cursor-grabbing touch-none">
+                <img id="modalEditImg" draggable="false" class="absolute top-1/2 left-1/2 max-w-none pointer-events-none select-none will-change-transform" alt="Anteprima modifica">
+                <!-- Griglia terzi sottile durante la modifica -->
+                <div class="absolute inset-0 pointer-events-none opacity-25 grid grid-cols-3 grid-rows-3">
+                    <div class="border-r border-b border-white/50"></div>
+                    <div class="border-r border-b border-white/50"></div>
+                    <div class="border-b border-white/50"></div>
+                    <div class="border-r border-b border-white/50"></div>
+                    <div class="border-r border-b border-white/50"></div>
+                    <div class="border-b border-white/50"></div>
+                    <div class="border-r border-white/50"></div>
+                    <div class="border-r border-white/50"></div>
+                    <div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Barra Azioni Inferiore del Modal -->
+        <div class="w-full max-w-3xl mt-4 bg-editor-panel border border-editor-border r
